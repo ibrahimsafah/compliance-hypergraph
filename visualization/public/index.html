@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compliance Hypergraph Visualization</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0f;
+      color: #e0e0e0;
+      overflow: hidden;
+    }
+
+    #container {
+      display: flex;
+      height: 100vh;
+    }
+
+    #sidebar {
+      width: 340px;
+      background: #12121a;
+      border-right: 1px solid #2a2a3a;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    #graph-container {
+      flex: 1;
+      position: relative;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #0f0f18 0%, #0a0a0f 100%);
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 20px;
+    }
+
+    .stats {
+      background: #1a1a25;
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 20px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid #2a2a3a;
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      color: #888;
+    }
+
+    .stat-value {
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .legend {
+      margin-bottom: 20px;
+    }
+
+    .legend h3 {
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .legend-item:hover {
+      opacity: 0.8;
+    }
+
+    .legend-item.dimmed {
+      opacity: 0.3;
+    }
+
+    .legend-color {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+    }
+
+    .controls {
+      margin-bottom: 20px;
+    }
+
+    .controls h3 {
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .slider-container {
+      margin-bottom: 15px;
+    }
+
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 4px;
+      background: #2a2a3a;
+      border-radius: 2px;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      background: #6366f1;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    button {
+      width: 100%;
+      padding: 10px;
+      background: #6366f1;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #4f46e5;
+    }
+
+    button.secondary {
+      background: #2a2a3a;
+    }
+
+    button.secondary:hover {
+      background: #3a3a4a;
+    }
+
+    #details {
+      background: #1a1a25;
+      border-radius: 8px;
+      padding: 15px;
+      display: none;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+
+    #details.visible {
+      display: block;
+    }
+
+    #details h3 {
+      font-size: 1rem;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    #details .detail-type {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      color: #fff;
+    }
+
+    #details .detail-content {
+      font-size: 0.85rem;
+      color: #aaa;
+      line-height: 1.5;
+    }
+
+    #details .detail-field {
+      margin-top: 8px;
+    }
+
+    #details .detail-field-label {
+      color: #666;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      margin-left: 8px;
+    }
+
+    .status-compliant { background: #10b981; color: #fff; }
+    .status-partial { background: #f59e0b; color: #fff; }
+    .status-non_compliant { background: #ef4444; color: #fff; }
+
+    /* Node styling */
+    .node {
+      cursor: pointer;
+      transition: opacity 0.3s;
+    }
+
+    .node:hover {
+      opacity: 0.8;
+    }
+
+    .node-label {
+      font-size: 9px;
+      fill: #888;
+      pointer-events: none;
+      text-anchor: middle;
+    }
+
+    .link {
+      stroke-opacity: 0.3;
+      transition: stroke-opacity 0.3s;
+    }
+
+    /* Loading state */
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid #2a2a3a;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 15px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    #error {
+      display: none;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      background: #1a1a25;
+      padding: 30px;
+      border-radius: 12px;
+      max-width: 400px;
+    }
+
+    #error.visible {
+      display: block;
+    }
+
+    #error h2 {
+      color: #ef4444;
+      margin-bottom: 10px;
+    }
+
+    #error p {
+      color: #888;
+      margin-bottom: 15px;
+    }
+
+    /* Tooltip */
+    .tooltip {
+      position: absolute;
+      background: #1a1a25;
+      border: 1px solid #2a2a3a;
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.85rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      max-width: 300px;
+      z-index: 1000;
+    }
+
+    .tooltip.visible {
+      opacity: 1;
+    }
+
+    .tooltip-title {
+      font-weight: 600;
+      margin-bottom: 5px;
+    }
+
+    .tooltip-type {
+      font-size: 0.75rem;
+      color: #888;
+      text-transform: uppercase;
+    }
+
+    /* Search */
+    #search {
+      width: 100%;
+      padding: 10px;
+      background: #1a1a25;
+      border: 1px solid #2a2a3a;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.9rem;
+      margin-bottom: 15px;
+    }
+
+    #search:focus {
+      outline: none;
+      border-color: #6366f1;
+    }
+
+    #search::placeholder {
+      color: #666;
+    }
+
+    /* Layout toggle */
+    .layout-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    .layout-btn {
+      flex: 1;
+      padding: 8px;
+      background: #2a2a3a;
+      border: 1px solid #3a3a4a;
+      margin-bottom: 0;
+    }
+
+    .layout-btn.active {
+      background: #6366f1;
+      border-color: #6366f1;
+    }
+
+    .layout-btn:hover:not(.active) {
+      background: #3a3a4a;
+    }
+
+    /* Hierarchy path */
+    .hierarchy-link {
+      fill: none;
+      stroke: #444;
+      stroke-width: 1.5;
+    }
+
+    /* Drawer */
+    .drawer-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s, visibility 0.3s;
+      z-index: 1000;
+    }
+
+    .drawer-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 480px;
+      max-width: 90vw;
+      height: 100vh;
+      background: #12121a;
+      border-left: 1px solid #2a2a3a;
+      transform: translateX(100%);
+      transition: transform 0.3s ease-out;
+      z-index: 1001;
+      display: flex;
+      flex-direction: column;
+      box-shadow: -4px 0 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid #2a2a3a;
+      position: relative;
+    }
+
+    .drawer-type {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      color: #fff;
+    }
+
+    .drawer-header h2 {
+      font-size: 1.25rem;
+      color: #fff;
+      margin: 0;
+      padding-right: 40px;
+      line-height: 1.4;
+    }
+
+    .drawer-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 36px;
+      height: 36px;
+      background: #2a2a3a;
+      border: none;
+      border-radius: 8px;
+      color: #888;
+      font-size: 24px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .drawer-close:hover {
+      background: #3a3a4a;
+      color: #fff;
+    }
+
+    .drawer-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    .drawer-section {
+      margin-bottom: 24px;
+    }
+
+    .drawer-section-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .drawer-field {
+      margin-bottom: 16px;
+    }
+
+    .drawer-field-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #666;
+      margin-bottom: 4px;
+    }
+
+    .drawer-field-value {
+      color: #e0e0e0;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .drawer-field-value.description {
+      background: #1a1a25;
+      padding: 12px;
+      border-radius: 6px;
+      border-left: 3px solid #6366f1;
+    }
+
+    .drawer-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    .drawer-badge.compliant { background: #10b981; color: #fff; }
+    .drawer-badge.partial { background: #f59e0b; color: #fff; }
+    .drawer-badge.non_compliant { background: #ef4444; color: #fff; }
+    .drawer-badge.implemented { background: #10b981; color: #fff; }
+    .drawer-badge.planned { background: #3b82f6; color: #fff; }
+    .drawer-badge.in_progress { background: #f59e0b; color: #fff; }
+    .drawer-badge.critical { background: #ef4444; color: #fff; }
+    .drawer-badge.high { background: #f59e0b; color: #fff; }
+    .drawer-badge.medium { background: #3b82f6; color: #fff; }
+    .drawer-badge.low { background: #10b981; color: #fff; }
+    .drawer-badge.effective { background: #10b981; color: #fff; }
+    .drawer-badge.partially_effective { background: #f59e0b; color: #fff; }
+    .drawer-badge.ineffective { background: #ef4444; color: #fff; }
+
+    .drawer-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .drawer-list li {
+      padding: 8px 12px;
+      background: #1a1a25;
+      border-radius: 4px;
+      margin-bottom: 6px;
+      font-size: 0.9rem;
+      color: #aaa;
+    }
+
+    .drawer-list li:last-child {
+      margin-bottom: 0;
+    }
+
+    .drawer-json {
+      background: #1a1a25;
+      padding: 12px;
+      border-radius: 6px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.8rem;
+      color: #888;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .drawer-divider {
+      height: 1px;
+      background: #2a2a3a;
+      margin: 24px 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="sidebar">
+      <h1>Compliance Hypergraph</h1>
+      <p class="subtitle">Multi-Framework Regulatory Mapping</p>
+
+      <input type="text" id="search" placeholder="Search nodes...">
+
+      <div class="stats" id="stats">
+        <div class="stat-row">
+          <span class="stat-label">Frameworks</span>
+          <span class="stat-value" id="stat-frameworks">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Obligations</span>
+          <span class="stat-value" id="stat-obligations">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Controls</span>
+          <span class="stat-value" id="stat-controls">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Evidence</span>
+          <span class="stat-value" id="stat-evidence">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Risks</span>
+          <span class="stat-value" id="stat-risks">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Mappings (Hyperedges)</span>
+          <span class="stat-value" id="stat-mappings">-</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Total Edges</span>
+          <span class="stat-value" id="stat-edges">-</span>
+        </div>
+      </div>
+
+      <div class="legend">
+        <h3>Node Types</h3>
+        <div class="legend-item" data-type="framework">
+          <div class="legend-color" style="background: #f59e0b;"></div>
+          <span>Frameworks (PCI-DSS, SOX, etc.)</span>
+        </div>
+        <div class="legend-item" data-type="obligation">
+          <div class="legend-color" style="background: #3b82f6;"></div>
+          <span>Obligations (Requirements)</span>
+        </div>
+        <div class="legend-item" data-type="control">
+          <div class="legend-color" style="background: #10b981;"></div>
+          <span>Controls (Implementations)</span>
+        </div>
+        <div class="legend-item" data-type="evidence">
+          <div class="legend-color" style="background: #8b5cf6;"></div>
+          <span>Evidence (Documentation)</span>
+        </div>
+        <div class="legend-item" data-type="risk">
+          <div class="legend-color" style="background: #ef4444;"></div>
+          <span>Risks (Threats)</span>
+        </div>
+        <div class="legend-item" data-type="mapping">
+          <div class="legend-color" style="background: #06b6d4;"></div>
+          <span>Mappings (Hyperedges)</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <h3>Layout Mode</h3>
+        <div class="layout-toggle">
+          <button id="btn-force" class="layout-btn active">Force</button>
+          <button id="btn-hierarchy" class="layout-btn">Hierarchy</button>
+        </div>
+
+        <div id="force-controls">
+          <h3>Force Controls</h3>
+          <div class="slider-container">
+            <div class="slider-label">
+              <span>Link Distance</span>
+              <span id="link-distance-value">80</span>
+            </div>
+            <input type="range" id="link-distance" min="30" max="200" value="80">
+          </div>
+          <div class="slider-container">
+            <div class="slider-label">
+              <span>Charge Strength</span>
+              <span id="charge-value">-200</span>
+            </div>
+            <input type="range" id="charge" min="-800" max="-50" value="-200">
+          </div>
+        </div>
+
+        <div id="hierarchy-controls" style="display: none;">
+          <h3>Hierarchy Controls</h3>
+          <div class="slider-container">
+            <div class="slider-label">
+              <span>Level Spacing</span>
+              <span id="level-spacing-value">120</span>
+            </div>
+            <input type="range" id="level-spacing" min="60" max="200" value="120">
+          </div>
+          <div class="slider-container">
+            <div class="slider-label">
+              <span>Node Spacing</span>
+              <span id="node-spacing-value">30</span>
+            </div>
+            <input type="range" id="node-spacing" min="15" max="80" value="30">
+          </div>
+        </div>
+
+        <button id="btn-reset" class="secondary">Reset View</button>
+        <button id="btn-refresh">Refresh Data</button>
+      </div>
+
+    </div>
+
+    <div id="graph-container">
+      <svg id="graph"></svg>
+      <div id="loading">
+        <div class="spinner"></div>
+        <p>Loading hypergraph data...</p>
+      </div>
+      <div id="error">
+        <h2>Connection Error</h2>
+        <p id="error-message">Unable to connect to the database.</p>
+        <button onclick="loadData()">Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-in Drawer -->
+  <div id="drawer-overlay" class="drawer-overlay"></div>
+  <div id="drawer" class="drawer">
+    <div class="drawer-header">
+      <div class="drawer-type" id="drawer-type"></div>
+      <h2 id="drawer-title"></h2>
+      <button class="drawer-close" id="drawer-close">&times;</button>
+    </div>
+    <div class="drawer-content" id="drawer-content"></div>
+  </div>
+
+  <div class="tooltip" id="tooltip"></div>
+
+  <script>
+    // Color scheme for node types
+    const colors = {
+      framework: '#f59e0b',
+      obligation: '#3b82f6',
+      control: '#10b981',
+      evidence: '#8b5cf6',
+      risk: '#ef4444',
+      mapping: '#06b6d4'
+    };
+
+    // Node sizes by type
+    const nodeSizes = {
+      framework: 22,
+      obligation: 12,
+      control: 14,
+      evidence: 10,
+      risk: 12,
+      mapping: 18
+    };
+
+    let simulation;
+    let svg, g;
+    let nodeElements, linkElements, labelElements;
+    let currentData = null;
+    let visibleTypes = new Set(['framework', 'obligation', 'control', 'evidence', 'risk', 'mapping']);
+    let highlightedNodes = new Set();
+    let currentLayout = 'force'; // 'force' or 'hierarchy'
+    let levelSpacing = 120;
+    let nodeSpacing = 30;
+
+    // Initialize SVG
+    function initSVG() {
+      svg = d3.select('#graph');
+      const container = document.getElementById('graph-container');
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      svg.attr('viewBox', [0, 0, width, height]);
+
+      g = svg.append('g');
+
+      // Zoom behavior
+      const zoom = d3.zoom()
+        .scaleExtent([0.1, 4])
+        .on('zoom', (event) => {
+          g.attr('transform', event.transform);
+        });
+
+      svg.call(zoom);
+    }
+
+    // Render the graph
+    function renderGraph(data) {
+      if (currentLayout === 'force') {
+        renderForceGraph(data);
+      } else {
+        renderHierarchyGraph(data);
+      }
+    }
+
+    // Force-directed layout
+    function renderForceGraph(data) {
+      const container = document.getElementById('graph-container');
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      // Clear existing elements
+      g.selectAll('*').remove();
+      if (simulation) simulation.stop();
+
+      // Filter nodes based on visibility
+      const visibleNodes = data.nodes.filter(n => visibleTypes.has(n.type));
+      const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
+
+      // Convert links to source/target format
+      const processedLinks = data.links
+        .filter(link => {
+          const sourceId = link[0];
+          const targetId = link[1];
+          return visibleNodeIds.has(sourceId) && visibleNodeIds.has(targetId);
+        })
+        .map(link => ({
+          source: link[0],
+          target: link[1]
+        }));
+
+      // Create simulation
+      simulation = d3.forceSimulation(visibleNodes)
+        .force('link', d3.forceLink(processedLinks).id(d => d.id).distance(80))
+        .force('charge', d3.forceManyBody().strength(-200))
+        .force('center', d3.forceCenter(width / 2, height / 2))
+        .force('collision', d3.forceCollide().radius(d => nodeSizes[d.type] + 3));
+
+      // Draw links
+      linkElements = g.append('g')
+        .attr('class', 'links')
+        .selectAll('line')
+        .data(processedLinks)
+        .enter()
+        .append('line')
+        .attr('class', 'link')
+        .attr('stroke', '#444')
+        .attr('stroke-width', 1);
+
+      // Draw nodes
+      nodeElements = g.append('g')
+        .attr('class', 'nodes')
+        .selectAll('circle')
+        .data(visibleNodes)
+        .enter()
+        .append('circle')
+        .attr('class', d => `node node-${d.type}`)
+        .attr('r', d => nodeSizes[d.type] || 10)
+        .attr('fill', d => colors[d.type] || '#666')
+        .attr('stroke', d => d.type === 'mapping' ? '#fff' : 'none')
+        .attr('stroke-width', d => d.type === 'mapping' ? 2 : 0)
+        .attr('opacity', d => highlightedNodes.size === 0 || highlightedNodes.has(d.id) ? 1 : 0.2)
+        .call(drag(simulation))
+        .on('mouseover', showTooltip)
+        .on('mouseout', hideTooltip)
+        .on('click', showDetails);
+
+      // Draw labels for frameworks and mappings
+      labelElements = g.append('g')
+        .attr('class', 'labels')
+        .selectAll('text')
+        .data(visibleNodes.filter(n => n.type === 'framework' || n.type === 'mapping'))
+        .enter()
+        .append('text')
+        .attr('class', 'node-label')
+        .attr('dy', d => nodeSizes[d.type] + 12)
+        .text(d => truncateLabel(d.label, 15));
+
+      // Update positions on tick
+      simulation.on('tick', () => {
+        linkElements
+          .attr('x1', d => d.source.x)
+          .attr('y1', d => d.source.y)
+          .attr('x2', d => d.target.x)
+          .attr('y2', d => d.target.y);
+
+        nodeElements
+          .attr('cx', d => d.x)
+          .attr('cy', d => d.y);
+
+        labelElements
+          .attr('x', d => d.x)
+          .attr('y', d => d.y);
+      });
+    }
+
+    // Hierarchical layout
+    function renderHierarchyGraph(data) {
+      const container = document.getElementById('graph-container');
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+
+      // Clear existing elements
+      g.selectAll('*').remove();
+      if (simulation) simulation.stop();
+
+      // Filter nodes based on visibility
+      const visibleNodes = data.nodes.filter(n => visibleTypes.has(n.type));
+      const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
+
+      // Create adjacency map for links
+      const adjacency = new Map();
+      data.links.forEach(link => {
+        const sourceId = link[0];
+        const targetId = link[1];
+        if (visibleNodeIds.has(sourceId) && visibleNodeIds.has(targetId)) {
+          if (!adjacency.has(sourceId)) adjacency.set(sourceId, new Set());
+          if (!adjacency.has(targetId)) adjacency.set(targetId, new Set());
+          adjacency.get(sourceId).add(targetId);
+          adjacency.get(targetId).add(sourceId);
+        }
+      });
+
+      // Define hierarchy levels (top to bottom)
+      const levelOrder = ['framework', 'obligation', 'mapping', 'control', 'evidence', 'risk'];
+      const nodesByLevel = new Map();
+
+      levelOrder.forEach(type => {
+        nodesByLevel.set(type, visibleNodes.filter(n => n.type === type));
+      });
+
+      // Position nodes by level
+      const margin = 60;
+      const usableWidth = width - margin * 2;
+      const usableHeight = height - margin * 2;
+
+      let y = margin;
+      levelOrder.forEach((type, levelIndex) => {
+        const nodesAtLevel = nodesByLevel.get(type);
+        if (nodesAtLevel.length === 0) return;
+
+        const spacing = Math.min(nodeSpacing * 2, usableWidth / (nodesAtLevel.length + 1));
+        const startX = (width - (nodesAtLevel.length - 1) * spacing) / 2;
+
+        nodesAtLevel.forEach((node, i) => {
+          node.x = startX + i * spacing;
+          node.y = y;
+          node.fx = node.x;
+          node.fy = node.y;
+        });
+
+        y += levelSpacing;
+      });
+
+      // Create links for visible connections
+      const processedLinks = data.links
+        .filter(link => visibleNodeIds.has(link[0]) && visibleNodeIds.has(link[1]))
+        .map(link => {
+          const source = visibleNodes.find(n => n.id === link[0]);
+          const target = visibleNodes.find(n => n.id === link[1]);
+          return { source, target };
+        })
+        .filter(link => link.source && link.target);
+
+      // Draw curved links
+      linkElements = g.append('g')
+        .attr('class', 'links')
+        .selectAll('path')
+        .data(processedLinks)
+        .enter()
+        .append('path')
+        .attr('class', 'hierarchy-link')
+        .attr('d', d => {
+          const dx = d.target.x - d.source.x;
+          const dy = d.target.y - d.source.y;
+          const dr = Math.sqrt(dx * dx + dy * dy) * 0.5;
+
+          // Use curved paths for better visibility
+          if (Math.abs(dy) < 20) {
+            // Same level - use arc
+            return `M${d.source.x},${d.source.y} Q${(d.source.x + d.target.x) / 2},${d.source.y - 30} ${d.target.x},${d.target.y}`;
+          }
+          // Different levels - use straight or slight curve
+          const midY = (d.source.y + d.target.y) / 2;
+          return `M${d.source.x},${d.source.y} Q${d.source.x},${midY} ${d.target.x},${d.target.y}`;
+        })
+        .attr('stroke', '#444')
+        .attr('stroke-opacity', 0.3);
+
+      // Draw nodes
+      nodeElements = g.append('g')
+        .attr('class', 'nodes')
+        .selectAll('circle')
+        .data(visibleNodes)
+        .enter()
+        .append('circle')
+        .attr('class', d => `node node-${d.type}`)
+        .attr('cx', d => d.x)
+        .attr('cy', d => d.y)
+        .attr('r', d => nodeSizes[d.type] || 10)
+        .attr('fill', d => colors[d.type] || '#666')
+        .attr('stroke', d => d.type === 'mapping' ? '#fff' : 'none')
+        .attr('stroke-width', d => d.type === 'mapping' ? 2 : 0)
+        .attr('opacity', d => highlightedNodes.size === 0 || highlightedNodes.has(d.id) ? 1 : 0.2)
+        .call(dragHierarchy())
+        .on('mouseover', showTooltip)
+        .on('mouseout', hideTooltip)
+        .on('click', showDetails);
+
+      // Draw labels for frameworks
+      labelElements = g.append('g')
+        .attr('class', 'labels')
+        .selectAll('text')
+        .data(visibleNodes.filter(n => n.type === 'framework'))
+        .enter()
+        .append('text')
+        .attr('class', 'node-label')
+        .attr('x', d => d.x)
+        .attr('y', d => d.y - nodeSizes[d.type] - 5)
+        .text(d => truncateLabel(d.label, 15));
+
+      // Add level labels on the left
+      const levelLabels = g.append('g')
+        .attr('class', 'level-labels');
+
+      let labelY = margin;
+      levelOrder.forEach((type, levelIndex) => {
+        const nodesAtLevel = nodesByLevel.get(type);
+        if (nodesAtLevel.length === 0) return;
+
+        levelLabels.append('text')
+          .attr('x', 15)
+          .attr('y', labelY + 4)
+          .attr('fill', colors[type])
+          .attr('font-size', '11px')
+          .attr('font-weight', 'bold')
+          .text(type.charAt(0).toUpperCase() + type.slice(1) + 's');
+
+        labelY += levelSpacing;
+      });
+    }
+
+    // Drag for hierarchy (allows horizontal movement)
+    function dragHierarchy() {
+      function dragstarted(event, d) {
+        d3.select(this).raise();
+      }
+
+      function dragged(event, d) {
+        d.x = event.x;
+        d3.select(this).attr('cx', d.x);
+
+        // Update connected links
+        linkElements.attr('d', link => {
+          if (Math.abs(link.target.y - link.source.y) < 20) {
+            return `M${link.source.x},${link.source.y} Q${(link.source.x + link.target.x) / 2},${link.source.y - 30} ${link.target.x},${link.target.y}`;
+          }
+          const midY = (link.source.y + link.target.y) / 2;
+          return `M${link.source.x},${link.source.y} Q${link.source.x},${midY} ${link.target.x},${link.target.y}`;
+        });
+
+        // Update label if exists
+        labelElements.filter(l => l.id === d.id).attr('x', d.x);
+      }
+
+      function dragended(event, d) {
+        d.fx = d.x;
+      }
+
+      return d3.drag()
+        .on('start', dragstarted)
+        .on('drag', dragged)
+        .on('end', dragended);
+    }
+
+    // Drag behavior
+    function drag(simulation) {
+      function dragstarted(event) {
+        if (!event.active) simulation.alphaTarget(0.3).restart();
+        event.subject.fx = event.subject.x;
+        event.subject.fy = event.subject.y;
+      }
+
+      function dragged(event) {
+        event.subject.fx = event.x;
+        event.subject.fy = event.y;
+      }
+
+      function dragended(event) {
+        if (!event.active) simulation.alphaTarget(0);
+        event.subject.fx = null;
+        event.subject.fy = null;
+      }
+
+      return d3.drag()
+        .on('start', dragstarted)
+        .on('drag', dragged)
+        .on('end', dragended);
+    }
+
+    // Tooltip functions
+    function showTooltip(event, d) {
+      const tooltip = document.getElementById('tooltip');
+      let statusHtml = '';
+      if (d.status) {
+        statusHtml = `<span class="status-badge status-${d.status}">${d.status}</span>`;
+      }
+      tooltip.innerHTML = `
+        <div class="tooltip-type">${d.type}${statusHtml}</div>
+        <div class="tooltip-title">${d.label}</div>
+      `;
+      tooltip.style.left = (event.pageX + 10) + 'px';
+      tooltip.style.top = (event.pageY - 10) + 'px';
+      tooltip.classList.add('visible');
+    }
+
+    function hideTooltip() {
+      document.getElementById('tooltip').classList.remove('visible');
+    }
+
+    // Show drawer with node details
+    function showDetails(event, d) {
+      event.stopPropagation();
+
+      const drawer = document.getElementById('drawer');
+      const overlay = document.getElementById('drawer-overlay');
+      const typeEl = document.getElementById('drawer-type');
+      const titleEl = document.getElementById('drawer-title');
+      const contentEl = document.getElementById('drawer-content');
+
+      typeEl.textContent = d.type;
+      typeEl.style.background = colors[d.type];
+      titleEl.textContent = d.data?.title || d.data?.name || d.label;
+
+      let content = '';
+
+      if (d.data) {
+        const data = d.data;
+
+        // Description section
+        if (data.description) {
+          content += `
+            <div class="drawer-section">
+              <div class="drawer-section-title">Description</div>
+              <div class="drawer-field-value description">${data.description}</div>
+            </div>
+          `;
+        }
+
+        // Build fields based on type
+        content += '<div class="drawer-section"><div class="drawer-section-title">Details</div>';
+
+        // Framework fields
+        if (d.type === 'framework') {
+          if (data.short_name) content += field('Short Name', data.short_name);
+          if (data.authority) content += field('Authority', data.authority);
+          if (data.version) content += field('Version', data.version);
+          if (data.effective_date) content += field('Effective Date', formatDate(data.effective_date));
+          if (data.url) content += field('URL', `<a href="${data.url}" target="_blank" style="color: #6366f1;">${data.url}</a>`);
+        }
+
+        // Obligation fields
+        if (d.type === 'obligation') {
+          if (data.identifier) content += field('Identifier', data.identifier);
+          if (data.category) content += field('Category', data.category);
+          if (data.criticality) content += field('Criticality', badge(data.criticality));
+          if (data.framework) content += field('Framework', formatRef(data.framework));
+        }
+
+        // Control fields
+        if (d.type === 'control') {
+          if (data.identifier) content += field('Identifier', data.identifier);
+          if (data.control_type) content += field('Control Type', capitalize(data.control_type));
+          if (data.automation) content += field('Automation', capitalize(data.automation));
+          if (data.status) content += field('Status', badge(data.status));
+          if (data.owner) content += field('Owner', data.owner);
+          if (data.department) content += field('Department', data.department);
+          if (data.review_frequency) content += field('Review Frequency', capitalize(data.review_frequency));
+          if (data.implementation_date) content += field('Implementation Date', formatDate(data.implementation_date));
+        }
+
+        // Evidence fields
+        if (d.type === 'evidence') {
+          if (data.identifier) content += field('Identifier', data.identifier);
+          if (data.evidence_type) content += field('Evidence Type', capitalize(data.evidence_type));
+          if (data.location) content += field('Location', data.location);
+          if (data.retention_period) content += field('Retention Period', data.retention_period);
+          if (data.last_collected) content += field('Last Collected', formatDate(data.last_collected));
+          if (data.next_collection) content += field('Next Collection', formatDate(data.next_collection));
+        }
+
+        // Risk fields
+        if (d.type === 'risk') {
+          if (data.identifier) content += field('Identifier', data.identifier);
+          if (data.category) content += field('Category', data.category);
+          if (data.inherent_likelihood) content += field('Inherent Likelihood', badge(data.inherent_likelihood));
+          if (data.inherent_impact) content += field('Inherent Impact', badge(data.inherent_impact));
+          if (data.residual_likelihood) content += field('Residual Likelihood', badge(data.residual_likelihood));
+          if (data.residual_impact) content += field('Residual Impact', badge(data.residual_impact));
+        }
+
+        // Mapping fields
+        if (d.type === 'mapping') {
+          if (data.identifier) content += field('Identifier', data.identifier);
+          if (data.status) content += field('Compliance Status', badge(data.status));
+          if (data.effectiveness) content += field('Effectiveness', badge(data.effectiveness));
+          if (data.last_assessed) content += field('Last Assessed', formatDate(data.last_assessed));
+          if (data.next_assessment) content += field('Next Assessment', formatDate(data.next_assessment));
+          if (data.notes) content += field('Notes', data.notes);
+        }
+
+        content += '</div>';
+
+        // Connected items for mappings
+        if (d.type === 'mapping') {
+          if (data.frameworks?.length) {
+            content += listSection('Connected Frameworks', data.frameworks.map(formatRef));
+          }
+          if (data.obligations?.length) {
+            content += listSection('Connected Obligations', data.obligations.map(formatRef));
+          }
+          if (data.controls?.length) {
+            content += listSection('Connected Controls', data.controls.map(formatRef));
+          }
+          if (data.evidence?.length) {
+            content += listSection('Connected Evidence', data.evidence.map(formatRef));
+          }
+          if (data.risks?.length) {
+            content += listSection('Connected Risks', data.risks.map(formatRef));
+          }
+        }
+
+        // Raw data section
+        content += `
+          <div class="drawer-divider"></div>
+          <div class="drawer-section">
+            <div class="drawer-section-title">Raw Data</div>
+            <div class="drawer-json">${JSON.stringify(data, null, 2)}</div>
+          </div>
+        `;
+      }
+
+      contentEl.innerHTML = content;
+
+      // Open drawer
+      drawer.classList.add('open');
+      overlay.classList.add('visible');
+
+      // Highlight connected nodes
+      highlightConnectedNodes(d);
+    }
+
+    // Helper functions for drawer content
+    function field(label, value) {
+      return `
+        <div class="drawer-field">
+          <div class="drawer-field-label">${label}</div>
+          <div class="drawer-field-value">${value}</div>
+        </div>
+      `;
+    }
+
+    function badge(value) {
+      if (!value) return '-';
+      return `<span class="drawer-badge ${value}">${value.replace(/_/g, ' ')}</span>`;
+    }
+
+    function listSection(title, items) {
+      if (!items?.length) return '';
+      return `
+        <div class="drawer-section">
+          <div class="drawer-section-title">${title}</div>
+          <ul class="drawer-list">
+            ${items.map(item => `<li>${item}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    function formatRef(ref) {
+      if (!ref) return '-';
+      if (typeof ref === 'string') return ref.split(':').pop();
+      if (ref.id) return String(ref.id).split(':').pop();
+      return String(ref);
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return '-';
+      try {
+        const date = new Date(dateStr);
+        return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } catch {
+        return dateStr;
+      }
+    }
+
+    function capitalize(str) {
+      if (!str) return '-';
+      return str.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawer').classList.remove('open');
+      document.getElementById('drawer-overlay').classList.remove('visible');
+      resetHighlight();
+    }
+
+    function highlightConnectedNodes(node) {
+      highlightedNodes.clear();
+      highlightedNodes.add(node.id);
+
+      // Find all connected nodes through links
+      currentData.links.forEach(link => {
+        if (link[0] === node.id) highlightedNodes.add(link[1]);
+        if (link[1] === node.id) highlightedNodes.add(link[0]);
+      });
+
+      // Update node opacity
+      nodeElements.attr('opacity', d =>
+        highlightedNodes.size === 0 || highlightedNodes.has(d.id) ? 1 : 0.15
+      );
+
+      // Update link opacity (works for both line and path elements)
+      linkElements.attr('stroke-opacity', d => {
+        const sourceId = typeof d.source === 'object' ? d.source.id : d.source;
+        const targetId = typeof d.target === 'object' ? d.target.id : d.target;
+        return highlightedNodes.has(sourceId) && highlightedNodes.has(targetId) ? 0.7 : 0.1;
+      });
+    }
+
+    function resetHighlight() {
+      highlightedNodes.clear();
+      if (nodeElements) {
+        nodeElements.attr('opacity', 1);
+      }
+      if (linkElements) {
+        linkElements.attr('stroke-opacity', currentLayout === 'force' ? 0.3 : 0.3);
+      }
+    }
+
+    // Helper functions
+    function truncateLabel(text, maxLength) {
+      if (!text) return '';
+      return text.length > maxLength ? text.substring(0, maxLength) + '...' : text;
+    }
+
+    function updateStats(stats) {
+      document.getElementById('stat-frameworks').textContent = stats.frameworks;
+      document.getElementById('stat-obligations').textContent = stats.obligations;
+      document.getElementById('stat-controls').textContent = stats.controls;
+      document.getElementById('stat-evidence').textContent = stats.evidence;
+      document.getElementById('stat-risks').textContent = stats.risks;
+      document.getElementById('stat-mappings').textContent = stats.mappings;
+      document.getElementById('stat-edges').textContent = stats.totalEdges;
+    }
+
+    // Load data from API
+    async function loadData() {
+      const loading = document.getElementById('loading');
+      const error = document.getElementById('error');
+
+      loading.style.display = 'block';
+      error.classList.remove('visible');
+
+      try {
+        const response = await fetch('/api/hypergraph');
+        if (!response.ok) throw new Error('Failed to fetch data');
+
+        currentData = await response.json();
+        updateStats(currentData.stats);
+        renderGraph(currentData);
+        loading.style.display = 'none';
+      } catch (err) {
+        loading.style.display = 'none';
+        document.getElementById('error-message').textContent = err.message;
+        error.classList.add('visible');
+      }
+    }
+
+    // Search functionality
+    function searchNodes(query) {
+      if (!query || !currentData) {
+        resetHighlight();
+        return;
+      }
+
+      const lowerQuery = query.toLowerCase();
+      highlightedNodes.clear();
+
+      currentData.nodes.forEach(node => {
+        if (node.label.toLowerCase().includes(lowerQuery) ||
+            (node.data?.title && node.data.title.toLowerCase().includes(lowerQuery)) ||
+            (node.data?.description && node.data.description.toLowerCase().includes(lowerQuery))) {
+          highlightedNodes.add(node.id);
+        }
+      });
+
+      if (highlightedNodes.size > 0) {
+        nodeElements.attr('opacity', d => highlightedNodes.has(d.id) ? 1 : 0.15);
+        linkElements.attr('stroke-opacity', 0.1);
+      } else {
+        resetHighlight();
+      }
+    }
+
+    // Event listeners
+    function setupEventListeners() {
+      // Search
+      document.getElementById('search').addEventListener('input', (e) => {
+        searchNodes(e.target.value);
+      });
+
+      // Click on background to reset
+      svg.on('click', (event) => {
+        if (event.target === svg.node()) {
+          closeDrawer();
+        }
+      });
+
+      // Drawer close button
+      document.getElementById('drawer-close').addEventListener('click', closeDrawer);
+
+      // Overlay click to close
+      document.getElementById('drawer-overlay').addEventListener('click', closeDrawer);
+
+      // Escape key to close drawer
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeDrawer();
+      });
+
+      // Layout toggle buttons
+      document.getElementById('btn-force').addEventListener('click', () => {
+        if (currentLayout !== 'force') {
+          currentLayout = 'force';
+          document.getElementById('btn-force').classList.add('active');
+          document.getElementById('btn-hierarchy').classList.remove('active');
+          document.getElementById('force-controls').style.display = 'block';
+          document.getElementById('hierarchy-controls').style.display = 'none';
+          if (currentData) renderGraph(currentData);
+        }
+      });
+
+      document.getElementById('btn-hierarchy').addEventListener('click', () => {
+        if (currentLayout !== 'hierarchy') {
+          currentLayout = 'hierarchy';
+          document.getElementById('btn-hierarchy').classList.add('active');
+          document.getElementById('btn-force').classList.remove('active');
+          document.getElementById('hierarchy-controls').style.display = 'block';
+          document.getElementById('force-controls').style.display = 'none';
+          if (currentData) renderGraph(currentData);
+        }
+      });
+
+      // Legend filtering
+      document.querySelectorAll('.legend-item').forEach(item => {
+        item.addEventListener('click', () => {
+          const type = item.dataset.type;
+          if (visibleTypes.has(type)) {
+            visibleTypes.delete(type);
+            item.classList.add('dimmed');
+          } else {
+            visibleTypes.add(type);
+            item.classList.remove('dimmed');
+          }
+          if (currentData) renderGraph(currentData);
+        });
+      });
+
+      // Force layout controls
+      document.getElementById('link-distance').addEventListener('input', (e) => {
+        const value = parseInt(e.target.value);
+        document.getElementById('link-distance-value').textContent = value;
+        if (simulation && currentLayout === 'force') {
+          simulation.force('link').distance(value);
+          simulation.alpha(0.3).restart();
+        }
+      });
+
+      document.getElementById('charge').addEventListener('input', (e) => {
+        const value = parseInt(e.target.value);
+        document.getElementById('charge-value').textContent = value;
+        if (simulation && currentLayout === 'force') {
+          simulation.force('charge').strength(value);
+          simulation.alpha(0.3).restart();
+        }
+      });
+
+      // Hierarchy layout controls
+      document.getElementById('level-spacing').addEventListener('input', (e) => {
+        levelSpacing = parseInt(e.target.value);
+        document.getElementById('level-spacing-value').textContent = levelSpacing;
+        if (currentData && currentLayout === 'hierarchy') {
+          renderGraph(currentData);
+        }
+      });
+
+      document.getElementById('node-spacing').addEventListener('input', (e) => {
+        nodeSpacing = parseInt(e.target.value);
+        document.getElementById('node-spacing-value').textContent = nodeSpacing;
+        if (currentData && currentLayout === 'hierarchy') {
+          renderGraph(currentData);
+        }
+      });
+
+      // Reset view
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        svg.transition().duration(750).call(
+          d3.zoom().transform,
+          d3.zoomIdentity
+        );
+        closeDrawer();
+        document.getElementById('search').value = '';
+      });
+
+      // Refresh data
+      document.getElementById('btn-refresh').addEventListener('click', loadData);
+
+      // Resize handler
+      window.addEventListener('resize', () => {
+        if (currentData) {
+          const container = document.getElementById('graph-container');
+          svg.attr('viewBox', [0, 0, container.clientWidth, container.clientHeight]);
+          if (currentLayout === 'force' && simulation) {
+            simulation.force('center', d3.forceCenter(container.clientWidth / 2, container.clientHeight / 2));
+            simulation.alpha(0.3).restart();
+          } else if (currentLayout === 'hierarchy') {
+            renderGraph(currentData);
+          }
+        }
+      });
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      initSVG();
+      setupEventListeners();
+      loadData();
+    });
+  </script>
+</body>
+</html>

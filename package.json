@@ -1,0 +1,19 @@
+{
+  "name": "compliance-hypergraph",
+  "version": "1.0.0",
+  "description": "A hypergraph-based regulatory obligation modeling system for broker-dealers, combining SEC, FINRA, and BSA/AML requirements into queryable obligation structures.",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "client.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "visualize": "node visualization/server.js",
+    "start": "node visualization/server.js"
+  },
+  "dependencies": {
+    "d3-hypergraph": "^1.0.0",
+    "express": "^4.18.2",
+    "surrealdb": "^1.0.0"
+  }
+}
